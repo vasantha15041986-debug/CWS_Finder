@@ -109,3 +109,6 @@ Place the official Centre for Wildlife Studies logo at `static/images/cws-logo.p
 
 ## Wildlife thumbnails
 The media gallery requests Google Drive thumbnail images through `/api/media/<resource_id>/thumbnail`. The server uses the locally stored OAuth credentials and does not expose access tokens to the browser. Files without a Drive thumbnail show a clear fallback instead of a broken image.
+
+# CWS_Finder
+
