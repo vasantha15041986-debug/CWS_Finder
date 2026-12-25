@@ -1,7 +1,430 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Review Centre | CWS Finder</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head><body><div class="app-container"><aside class="sidebar"><div class="brand">
-            <div class="brand-logo-wrap"><img class="brand-logo" src="{{ url_for('static', filename='images/cws-logo-white.png') }}" alt="Centre for Wildlife Studies logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="brand-logo-fallback">CWS</span></div>
-            <div><h2>CWS Finder</h2><p>Resource Discovery</p></div>
-        </div><div class="menu-label">WORKSPACE</div><nav><a class="nav-item" href="/">▦ Dashboard</a><a class="nav-item" href="/search">▣ Media Search</a><a class="nav-item" href="/facts">▤ Fact Search</a><a class="nav-item" href="/indexing">⟳ Drive Indexing</a><a class="nav-item active" href="/review">✓ Review Centre</a><a class="nav-item" href="/admin/login">♙ Administrator Login</a></nav><div class="sidebar-bottom"><p>Centre for Wildlife Studies</p><span>CWS Finder 2.0 · Local Prototype</span></div></aside><main class="main-content"><header class="topbar"><div><p class="breadcrumb">Workspace / Quality</p><h1>Review Centre</h1></div><div class="system-status"><span class="status-dot"></span> System Online</div></header><section class="welcome-section"><div><p class="eyebrow">HUMAN VERIFICATION</p><h2>Review before you rely on it.</h2><p>Uncertain metadata, rights and fact records require human review. Unknown rights are never treated as permission.</p></div><div class="welcome-symbol">CWS</div></section><section class="search-panel"><h2>Pending review tasks</h2><p id="reviewMessage">Loading tasks…</p><div id="reviewResults" class="results-grid"></div></section></main></div><script>
-async function load(){const msg=document.getElementById('reviewMessage'),out=document.getElementById('reviewResults');out.replaceChildren();try{const r=await fetch('/api/review');const d=await r.json();msg.textContent=`${d.total} task(s) · Page ${d.page} of ${d.pages}`;(d.results||[]).forEach(t=>{const c=document.createElement('article');c.className='result-card';const h=document.createElement('h3');h.textContent=t.resource_name||('Review task #'+t.id);c.append(h);const p=document.createElement('p');p.textContent=`Type: ${t.task_type} · Status: ${t.status}`;c.append(p);const reason=document.createElement('p');reason.textContent=t.reason||'Human review requested';c.append(reason);if(t.usage_rights){const rights=document.createElement('span');rights.className='rights';rights.textContent='Usage rights: '+t.usage_rights;c.append(rights)}if(t.status==='Pending'){const actions=document.createElement('div');actions.className='actions';[['approve','Approve'],['needs_changes','Needs changes'],['reject','Reject']].forEach(([v,label])=>{const b=document.createElement('button');b.textContent=label;b.addEventListener('click',async()=>{const notes=prompt('Review notes (optional):')||'';const rr=await fetch(`/api/review/${t.id}/complete`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:v,notes})});const x=await rr.json();if(!rr.ok)alert(x.error||'Unable to update');load()});actions.append(b)});c.append(actions)}out.append(c)})}catch(e){msg.textContent='Unable to load review tasks.'}}
-load();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Review Centre | CWS Finder</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .review-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 14px;
+            padding: 22px;
+            margin-bottom: 18px;
+        }
+
+        .review-card h3 {
+            overflow-wrap: anywhere;
+        }
+
+        .review-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .edit-form {
+            display: none;
+            margin-top: 18px;
+            padding: 18px;
+            background: #f5f8f5;
+            border-radius: 12px;
+        }
+
+        .edit-form label {
+            display: block;
+            margin-top: 12px;
+            font-weight: 600;
+        }
+
+        .edit-form input,
+        .edit-form select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+        }
+
+        .edit-form button,
+        .review-actions button {
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 7px;
+            cursor: pointer;
+            background: #147d4b;
+            color: white;
+        }
+
+        .edit-form textarea { width:100%; box-sizing:border-box; padding:11px; margin-top:5px; border:1px solid #ccc; border-radius:7px; min-height:90px; }
+        .review-notes { background:#fff8e6; padding:10px; border-radius:8px; }
+        .review-message {
+            margin: 12px 0;
+            color: #52615a;
+        }
+
+        .rights-label {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 7px 10px;
+            background: #fff3cd;
+            border-radius: 7px;
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #806000;
+        }
+    </style>
+</head>
+
+<body>
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">C</div>
+            <div>
+                <h2>CWS Finder</h2>
+                <p>Resource Discovery</p>
+            </div>
+        </div>
+
+        <div class="menu-label">WORKSPACE</div>
+
+        <nav>
+            <a class="nav-item" href="/">▦ Dashboard</a>
+            <a class="nav-item" href="/search">▣ Media Search</a>
+            <a class="nav-item" href="/facts">▤ Fact Search</a>
+            <a class="nav-item" href="/indexing">⟳ Drive Indexing</a>
+            <a class="nav-item active" href="/review">✓ Review Centre</a>
+            <a class="nav-item" href="/admin/login">♙ Administrator Login</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <p>Centre for Wildlife Studies</p>
+            <span>CWS Finder 2.0 · Local Prototype</span>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb">Workspace / Quality</p>
+                <h1>Review Centre</h1>
+            </div>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+        </header>
+
+        <section class="welcome-section">
+            <div>
+                <p class="eyebrow">HUMAN VERIFICATION</p>
+                <h2>Review before you rely on it.</h2>
+                <p>
+                    Check metadata and usage rights before approving
+                    resources. Unknown rights are never treated as permission.
+                </p>
+            </div>
+            <div class="welcome-symbol">CWS</div>
+        </section>
+
+        <section class="search-panel">
+            <h2>Pending review tasks</h2>
+            <p id="reviewMessage" class="review-message">
+                Loading tasks...
+            </p>
+            <div id="reviewResults" class="results-grid"></div>
+        </section>
+
+    </main>
+</div>
+
+<script>
+const output = document.getElementById("reviewResults");
+const message = document.getElementById("reviewMessage");
+
+function makeElement(tag, text, className) {
+    const element = document.createElement(tag);
+    element.textContent = text || "";
+
+    if (className) {
+        element.className = className;
+    }
+
+    return element;
+}
+
+async function sendDecision(taskId, decision) {
+    let notes = "";
+
+    if (decision === "needs_changes") {
+        notes = prompt(
+            "What needs to be corrected? Please describe the missing information:"
+        );
+
+        if (notes === null) return;
+    } else {
+        notes = prompt("Review notes (optional):");
+
+        if (notes === null) return;
+    }
+
+    const response = await fetch(
+        `/api/review/${taskId}/complete`,
+        {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                decision: decision,
+                notes: notes || ""
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        alert(result.error || "Unable to update review.");
+        return;
+    }
+
+    const kind = result.task_type === "fact" ? "Fact" : "Media";
+    const detail = result.task_type === "fact"
+        ? (decision === "approve"
+            ? `Fact #${result.fact_id} is now Approved. Approved fact total: ${result.approved_facts}.`
+            : decision === "needs_changes"
+                ? "Fact returned for correction. It remains unavailable in approved fact search."
+                : "Fact rejected and excluded from approved fact search.")
+        : (decision === "approve"
+            ? "Media item approved. This does not create or approve a fact record."
+            : decision === "needs_changes"
+                ? "Media item returned for metadata correction."
+                : "Media item rejected.");
+    alert(`${kind} review saved. ${detail}`);
+    await loadReviews();
+}
+
+async function saveMetadata(taskId, form) {
+    const data = {
+        species: form.querySelector('[name="species"]').value,
+        location: form.querySelector('[name="location"]').value,
+        programme: form.querySelector('[name="programme"]').value,
+        activity: form.querySelector('[name="activity"]').value,
+        photographer: form.querySelector('[name="photographer"]').value,
+        captured_date: form.querySelector('[name="captured_date"]').value,
+        usage_rights: form.querySelector('[name="usage_rights"]').value
+    };
+
+    const response = await fetch(
+        `/api/review/${taskId}/metadata`,
+        {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(data)
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        alert(result.error || "Unable to save metadata.");
+        return;
+    }
+
+    alert(result.message);
+    await loadReviews();
+}
+
+function createEditForm(task) {
+    const form = document.createElement("div");
+    form.className = "edit-form";
+
+    const fields = [
+        ["species", "Species"],
+        ["location", "Location"],
+        ["programme", "Programme"],
+        ["activity", "Activity"],
+        ["photographer", "Photographer"]
+    ];
+
+    fields.forEach(([name, label]) => {
+        const title = makeElement("label", label);
+        const input = document.createElement("input");
+
+        input.name = name;
+        input.type = "text";
+        input.value = (task.metadata && task.metadata[name]) || "";
+
+        form.append(title, input);
+    });
+
+    const dateLabel = makeElement("label", "Capture date");
+    const dateInput = document.createElement("input");
+
+    dateInput.name = "captured_date";
+    dateInput.type = "date";
+    dateInput.value =
+        (task.metadata && task.metadata.captured_date) || "";
+
+    form.append(dateLabel, dateInput);
+
+    const rightsLabel = makeElement("label", "Usage rights");
+    const rightsSelect = document.createElement("select");
+
+    rightsSelect.name = "usage_rights";
+
+    [
+        ["Unknown", "Unknown - not verified"],
+        ["Approved", "Approved - evidence verified"],
+        ["Restricted", "Restricted - do not use externally"]
+    ].forEach(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        rightsSelect.append(option);
+    });
+
+    rightsSelect.value = task.usage_rights || "Unknown";
+
+    form.append(rightsLabel, rightsSelect);
+
+    const saveButton = makeElement("button", "Save metadata");
+    saveButton.type = "button";
+
+    saveButton.addEventListener("click", () => {
+        saveMetadata(task.id, form);
+    });
+
+    const cancelButton = makeElement("button", "Cancel");
+    cancelButton.type = "button";
+    cancelButton.style.marginLeft = "8px";
+    cancelButton.style.background = "#777";
+
+    cancelButton.addEventListener("click", () => {
+        form.style.display = "none";
+    });
+
+    form.append(saveButton, cancelButton);
+
+    return form;
+}
+
+async function saveFact(taskId, form) {
+    const fact = form._fact;
+    const data = {
+        question: form.querySelector('[name="question"]').value.trim(),
+        answer: form.querySelector('[name="answer"]').value.trim(),
+        source_document_name: form.querySelector('[name="source_document_name"]').value.trim(),
+        source_date: form.querySelector('[name="source_date"]').value,
+        source_drive_url: form.querySelector('[name="source_drive_url"]').value.trim()
+    };
+    const response = await fetch(`/api/facts/${fact.id}`, {
+        method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+    });
+    const result = await response.json();
+    if (!response.ok) { alert(result.error || 'Unable to save fact.'); return; }
+    alert(result.message || 'Fact saved.');
+    await loadReviews();
+}
+
+function createFactEditForm(task) {
+    const form = document.createElement('div'); form.className = 'edit-form'; form._fact = task.fact;
+    const fields = [
+        ['question','Question','input'], ['answer','Answer','textarea'],
+        ['source_document_name','Source document','input'], ['source_date','Source date','date'],
+        ['source_drive_url','Original source URL','url']
+    ];
+    fields.forEach(([name,label,type]) => {
+        form.append(makeElement('label', label));
+        const el = type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
+        el.name = name; if (type !== 'textarea') el.type = type;
+        el.value = task.fact[name] || ''; form.append(el);
+    });
+    const save = makeElement('button','Save fact changes'); save.type='button'; save.addEventListener('click',()=>saveFact(task.id,form));
+    const cancel = makeElement('button','Cancel'); cancel.type='button'; cancel.style.marginLeft='8px'; cancel.style.background='#777'; cancel.addEventListener('click',()=>form.style.display='none');
+    form.append(save,cancel); return form;
+}
+
+function createCard(task) {
+    const card = makeElement('article', '', 'review-card');
+    card.append(makeElement('h3', task.resource_name || task.fact?.source_document_name || `Review task #${task.id}`));
+    const readableType = task.task_type === 'fact' ? 'FACT REVIEW' : 'MEDIA / METADATA REVIEW';
+    card.append(makeElement('p', `Record type: ${readableType} · Status: ${task.status}`));
+    card.append(makeElement('p', task.reason || 'Human review requested.'));
+    if (task.review_notes) card.append(makeElement('p', `Previous review notes: ${task.review_notes}`, 'review-notes'));
+    if (task.fact) {
+        card.append(makeElement('p', `Question: ${task.fact.question}`));
+        card.append(makeElement('p', `Answer: ${task.fact.answer}`));
+        card.append(makeElement('p', `Source: ${task.fact.source_document_name} · ${task.fact.source_date || 'Date missing'}`));
+        if (task.fact.source_drive_url) {
+            const link = makeElement('a','Open original source'); link.href=task.fact.source_drive_url; link.target='_blank'; link.rel='noopener noreferrer'; card.append(link);
+        }
+    }
+    if (task.resource) {
+        card.append(makeElement('span', `Usage rights: ${task.usage_rights || 'Unknown'}`, 'rights-label'));
+    }
+    const actions = makeElement('div','','review-actions');
+    const editButton = makeElement('button', task.fact ? 'Edit fact' : 'Edit metadata');
+    const editForm = task.fact ? createFactEditForm(task) : (task.metadata ? createEditForm(task) : null);
+    if (editForm) {
+        editButton.addEventListener('click',()=>{editForm.style.display=editForm.style.display==='block'?'none':'block';});
+        actions.append(editButton);
+    }
+    const approve=makeElement('button','Approve'); approve.addEventListener('click',()=>sendDecision(task.id,'approve'));
+    const changes=makeElement('button','Needs changes'); changes.addEventListener('click',()=>sendDecision(task.id,'needs_changes'));
+    const reject=makeElement('button','Reject'); reject.addEventListener('click',()=>sendDecision(task.id,'reject'));
+    actions.append(approve,changes,reject); card.append(actions);
+    if (editForm) card.append(editForm);
+    return card;
+}
+
+async function loadReviews() {
+    output.replaceChildren();
+    message.textContent = "Loading tasks...";
+
+    try {
+        const response = await fetch("/api/review");
+
+        if (response.status === 401 || response.status === 403) {
+            message.textContent =
+                "Please sign in as an administrator to view review tasks.";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load tasks.");
+        }
+
+        message.textContent =
+            `${data.total} outstanding task(s) · Page ${data.page} of ${data.pages}`;
+
+        if (!data.results || data.results.length === 0) {
+            message.textContent = "No pending review tasks.";
+            return;
+        }
+
+        data.results.forEach(task => {
+            output.append(createCard(task));
+        });
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+loadReviews();
+</script>
+
+</body>
+</html>
