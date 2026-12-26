@@ -42,3 +42,25 @@ The automated test suite completed successfully:
 - Health endpoint works.
 
 The screenshots and automated tests provide evidence of the fact-search verification workflow.
+
+### 6. Actual fact-search results
+
+**Supported query**
+
+Question: What factors affecting tiger conservation are discussed in the article?
+
+Returned answer: Tiger conservation is influenced by poaching, prey availability, and the livelihoods of local communities.
+
+Source document: Saving Tigers Starts With People: Poaching, Prey, and Paychecks
+
+Publication date: 2026-11-20
+
+Original source: https://cwsindia.org/saving-tigers-starts-with-people-poaching-prey-and-paychecks/
+
+**Unsupported query**
+
+Question: What is the current tiger population in Antarctica?
+
+Returned response: "I do not know. No matching approved source-backed fact was found."
+
+The application does not invent answers when approved evidence is unavailable.
