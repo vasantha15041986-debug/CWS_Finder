@@ -97,3 +97,20 @@ Command executed:
 Result: **5 passed**
 
 The tests verify health, media search pagination, unsupported-question handling, pending-fact filtering, and source evidence for approved facts.
+## 6. API response evidence
+
+### Supported API response
+The screenshot shows the actual API response containing:
+- Returned answer
+- Source document
+- Publication date
+- Original source URL
+- Approved status
+
+![Supported API response](supported_api_response.png)
+
+### Unsupported API response
+The screenshot shows the actual API response:
+"I do not know. No matching approved, source-backed fact was found."
+
+![Unsupported API response](unsupported_api_response.png)
