@@ -6,7 +6,7 @@ This folder contains screenshots demonstrating the sourced fact-search workflow.
 
 The screenshot below shows a supported question about tiger conservation. The answer displays its source document, publication date and original source link.
 
-![Supported query result](supported_query.png)
+Original source: https://cwsindia.org/saving-tigers-starts-with-people-poaching-prey-and-paychecks/
 
 ## 2. Unsupported query
 
